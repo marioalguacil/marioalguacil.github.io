@@ -39,6 +39,9 @@ header{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);pad
 .work img{display:block;width:100%;aspect-ratio:1/1;object-fit:contain;background:var(--bg)}
 .work figcaption{font-size:12px;padding:8px 0 4px}
 
+.home-video{position:relative;width:100%;aspect-ratio:16/9;margin:20px 0 4px;background:#000}
+.home-video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+
 h2{font-size:14px;font-weight:700;margin:0 0 20px}
 
 /* INTERFAZ: menú vertical + vistas */
@@ -150,6 +153,9 @@ html.locked,html.locked body{overflow:hidden;height:100%}
 
   <div id="home" class="view active home-view">
     <p class="tag"><span id="homeTyped"></span><span class="gate-cursor" aria-hidden="true"></span></p>
+    <div class="home-video">
+      <iframe id="homeVideo" title="Vídeo de Mario Alguacil" data-src="https://www.youtube-nocookie.com/embed/aWR-1Yjr0_Y?autoplay=1&mute=1&playsinline=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    </div>
     <table class="menu" aria-label="Menú principal">
       <tbody>
         <tr data-go="obra"><td>Obras destacadas</td></tr>
@@ -332,6 +338,11 @@ function typeHomeMsg(){
     handle.setAttribute("aria-valuenow",Math.round(p*100));
   }
 
+  function loadHomeVideo(){
+    const v=document.getElementById("homeVideo");
+    if(v&&!v.src)v.src=v.dataset.src;
+  }
+
   function unlock(){
     if(unlocked)return; unlocked=true;
     setP(1);
@@ -341,6 +352,7 @@ function typeHomeMsg(){
     document.getElementById("gateLoading").hidden=false;
     setTimeout(()=>{
       typeHomeMsg();
+      loadHomeVideo();
       gate.classList.add("gate-hidden");
       setTimeout(()=>{
         gate.style.display="none";
