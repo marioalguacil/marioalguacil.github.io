@@ -243,21 +243,38 @@ function getAudioCtx(){
 }
 addEventListener("pointerdown",()=>{getAudioCtx()},{once:true,passive:true});
 
-let blipOsc=null,blipGain=null;
-function playTypeBlip(){
-  const ctx=getAudioCtx(); if(!ctx)return;
-  if(!blipOsc){
-    blipOsc=ctx.createOscillator();blipGain=ctx.createGain();
-    blipOsc.type="sine";blipGain.gain.value=0;
-    blipOsc.connect(blipGain).connect(sfxOut);
-    blipOsc.start();
+/* Pitido de escritura: mismo sonido, pero con envolvente suave que acaba exactamente en 0 y sin solapes entre pitidos (evita los "pops"). */
+const BLIP_DUR=0.025;
+let lastBlipEnd=0;
+const BLIP_CURVE=(function(){
+  const n=64,a=new Float32Array(n);
+  for(let i=0;i<n;i++){
+    const x=i/(n-1)*BLIP_DUR;
+    let v;
+    if(x<0.003)v=x/0.003;
+    else if(x<0.022)v=Math.pow(0.0001,(x-0.003)/0.019);
+    else v=0.0001*(1-(x-0.022)/0.003);
+    a[i]=Math.max(v,0)*SFX_VOLUME;
   }
-  const t=ctx.currentTime;
-  blipOsc.frequency.setValueAtTime(620+Math.random()*120,t);
-  blipGain.gain.cancelScheduledValues(t);
-  blipGain.gain.setValueAtTime(0,t);
-  blipGain.gain.linearRampToValueAtTime(SFX_VOLUME,t+0.003);
-  blipGain.gain.exponentialRampToValueAtTime(0.0001,t+0.022);
+  a[0]=0;a[n-1]=0;
+  return a;
+})();
+function playTypeBlip(){
+  const ctx=getAudioCtx(); if(!ctx||!sfxOut)return;
+  if(ctx.state!=="running")return;
+  let t=ctx.currentTime+0.003;
+  if(t<lastBlipEnd){
+    if(lastBlipEnd-t>0.012)return;
+    t=lastBlipEnd;
+  }
+  lastBlipEnd=t+BLIP_DUR+0.002;
+  const osc=ctx.createOscillator(),gain=ctx.createGain();
+  osc.type="sine";
+  osc.frequency.setValueAtTime(620+Math.random()*120,t);
+  gain.gain.setValueAtTime(0,t);
+  gain.gain.setValueCurveAtTime(BLIP_CURVE,t,BLIP_DUR);
+  osc.connect(gain).connect(sfxOut);
+  osc.start(t);osc.stop(t+BLIP_DUR+0.005);
 }
 function playTapPop(){
   const ctx=getAudioCtx(); if(!ctx)return;
