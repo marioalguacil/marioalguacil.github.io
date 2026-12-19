@@ -54,9 +54,6 @@ h2{font-size:14px;font-weight:700;margin:0 0 20px}
 .language-option{appearance:none;border:0;background:transparent;color:var(--mute);padding:4px 0;font:inherit;letter-spacing:inherit;cursor:pointer}
 .language-option:hover,.language-option.active{color:var(--fg)}
 .language-option:focus-visible{outline:1px solid currentColor;outline-offset:3px}
-#google_translate_element{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.goog-te-banner-frame,.goog-te-balloon-frame{display:none!important}
-body{top:0!important}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 
 .back{display:inline-block;font-size:13px;color:var(--mute);padding:8px 0;margin:-8px 0 20px}
@@ -177,7 +174,6 @@ html.locked,html.locked body{overflow:hidden;height:100%}
     <nav class="language-switch" aria-label="Seleccionar idioma">
       <button type="button" class="language-option" data-lang="es">ESPAÑOL</button><span aria-hidden="true">/</span><button type="button" class="language-option" data-lang="en">INGLÉS</button><span aria-hidden="true">/</span><button type="button" class="language-option" data-lang="ca">CATALÁN</button>
     </nav>
-    <div id="google_translate_element"></div>
   </div>
 
   <section id="obra" class="view">
@@ -712,72 +708,102 @@ document.addEventListener("keydown",e=>{
 </script>
 
 <script>
-/* Traducción automática de la página: español, inglés y catalán. */
+/* Traductor integrado: no utiliza Google Translate ni recarga la página. */
 (function(){
   const buttons=[...document.querySelectorAll(".language-option")];
-  if(!buttons.length)return;
-  let translateReady=false;
-  function active(lang){
-    buttons.forEach(button=>{
-      const selected=button.dataset.lang===lang;
-      button.classList.toggle("active",selected);
-      button.setAttribute("aria-pressed",selected?"true":"false");
-    });
-  }
-  function storedLanguage(){
-    const match=document.cookie.match(/(?:^|; )googtrans=([^;]+)/);
-    if(!match)return "es";
-    const value=decodeURIComponent(match[1]);
-    return value.endsWith("/en")?"en":value.endsWith("/ca")?"ca":"es";
-  }
-  function chooseLanguage(lang){
-    active(lang);
-    if(lang==="es"){
-      document.cookie="googtrans=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/";
-      document.cookie="googtrans=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/;domain="+location.hostname;
-      location.reload();
-      return;
-    }
-    const combo=document.querySelector(".goog-te-combo");
-    if(combo){
-      combo.value=lang;
-      combo.dispatchEvent(new Event("change",{bubbles:true}));
-      return;
-    }
-    active(storedLanguage());
-    alert("El traductor aún se está iniciando. Espera unos segundos y vuelve a seleccionar el idioma.");
-  }
-  buttons.forEach(button=>button.addEventListener("click",()=>chooseLanguage(button.dataset.lang)));
-  active(storedLanguage());
-  window.googleTranslateElementInit=function(){
-    if(!window.google||!google.translate)return;
-    new google.translate.TranslateElement({
-      pageLanguage:"es",
-      includedLanguages:"en,ca",
-      autoDisplay:false
-    },"google_translate_element");
-    translateReady=true;
-    const saved=storedLanguage();
-    if(saved!=="es"){
-      const apply=()=>{
-        const combo=document.querySelector(".goog-te-combo");
-        if(!combo)return false;
-        combo.value=saved;
-        combo.dispatchEvent(new Event("change",{bubbles:true}));
-        return true;
-      };
-      let attempts=0;
-      const timer=setInterval(()=>{
-        attempts++;
-        if(apply()||attempts>=30)clearInterval(timer);
-      },300);
+  const translations={
+    en:{
+      "Obras destacadas":"Featured works","Social":"Social","Series":"Series","Biografía":"Biography","Contacto":"Contact",
+      "Volver":"Back","Anterior":"Previous","Siguiente":"Next","Compartir":"Share",
+      "Época textil (2024–2025)":"Textile period (2024–2025)","Época identitaria (2025)":"Identity period (2025)",
+      "Mujeres (2026)":"Women (2026)","Autorretratos (2024)":"Self-portraits (2024)","Fotografías (2026)":"Photographs (2026)",
+      "Capucha negra":"Black hood","Balaclava negro":"Black balaclava","Capucha blanca":"White hood","Capucha roja":"Red hood",
+      "Camiseta Identidad":"Identity T-shirt","Sin título":"Untitled","Ofrenda y lanzamiento":"Offering and launch",
+      "El poeta habla":"The poet speaks","Máquina de propaganda":"Propaganda machine","Doble cara":"Two-faced",
+      "Autorretrato (18 años)":"Self-portrait (18 years)","Autorretrato época identitaria (20 años)":"Self-portrait, identity period (20 years)",
+      "Les Tres Sargantanes":"The Three Lizards","Río":"River","Sonríe":"Smile",
+      "Carbón sobre papel":"Charcoal on paper","Grafito + carbón sobre papel":"Graphite + charcoal on paper","Grafito sobre papel":"Graphite on paper",
+      "Mario Alguacil (Barcelona, 2005) es un artista español autodidacta, activo desde 2024. Su trayectoria comenzó a los 18 años con una máquina de coser Singer, con la que diseñó las primeras piezas de su primera serie: Capucha Negra, Capucha Blanca y Capucha Roja.":"Mario Alguacil (Barcelona, 2005) is a self-taught Spanish artist, active since 2024. His artistic path began at the age of 18 with a Singer sewing machine, with which he designed the first pieces of his first series: Black Hood, White Hood and Red Hood.",
+      "Desde entonces su práctica se ha volcado hacia el dibujo y la pintura, terrenos que hoy le interesan más que la costura. Su obra se orienta hacia un lenguaje de formas minimalistas y monocromáticas.":"Since then, his practice has focused on drawing and painting, areas that interest him more today than sewing. His work is oriented towards a language of minimalist and monochromatic forms.",
+      "Ojalá la IA nos reemplace pronto en los trabajos precarios. Tener el sueldo básico cubierto significa recuperar nuestra vida: tiempo libre para vivir y libertad para monetizar nuestras verdaderas pasiones como un extra.":"Hopefully AI will soon replace us in precarious jobs. Having a basic income covered means getting our lives back: free time to live and the freedom to earn extra money from our true passions.",
+      "SON LAS FIESTAS DE MI CIUDAD Y HE DE SALIR POR LAS MAÑANAS DEBIDO A QUE TENGO HIPERSENSIBILIDAD AUDITIVA Y POR ENDE DESARROLLO BURNOUT SOCIAL. PROBLEMAS DEL PRIMER MUNDO NEURODIVERGENTE.":"IT'S MY CITY'S FESTIVAL, AND I HAVE TO GO OUT IN THE MORNINGS BECAUSE I HAVE AUDITORY HYPERSENSITIVITY AND THEREFORE EXPERIENCE SOCIAL BURNOUT. FIRST-WORLD NEURODIVERGENT PROBLEMS.",
+      "MAÑANA NUEVO VIDEO.":"NEW VIDEO TOMORROW.",
+      "ÚLTIMAMENTE ME ESTÁ LLAMANDO LA ATENCIÓN EL BRUTALISMO. ME GUSTA CÓMO QUEDA EN CASAS, PERO EN PISOS SIENTO QUE SIMPLEMENTE NO SE EJECUTA BIEN...":"LATELY I'VE BEEN BECOMING INTERESTED IN BRUTALISM. I LIKE HOW IT LOOKS IN HOUSES, BUT IN APARTMENTS I FEEL IT JUST DOESN'T WORK WELL...",
+      "El fin justifica los medios.":"The end justifies the means.",
+      "No te rindas, sigue creando y publícalo aunque no ganes nada, quiero verlo.":"Don't give up, keep creating and publish it even if you earn nothing. I want to see it.",
+      "ME GUSTA POR TU ELEGANCIA... ¡ME GUSTA TU CONDICIÓN!":"I LIKE YOU FOR YOUR ELEGANCE... I LIKE YOUR CONDITION!",
+      "¡Hola! Estoy escribiendo esto desde mi propio formato de red social :D":"Hello! I'm writing this from my own social media format :D",
+      "Preparando una serie de obras sobre: mujeres":"Preparing a series of works about: women"
+    },
+    ca:{
+      "Obras destacadas":"Obres destacades","Social":"Social","Series":"Sèries","Biografía":"Biografia","Contacto":"Contacte",
+      "Volver":"Tornar","Anterior":"Anterior","Siguiente":"Següent","Compartir":"Comparteix",
+      "Época textil (2024–2025)":"Època tèxtil (2024–2025)","Época identitaria (2025)":"Època identitària (2025)",
+      "Mujeres (2026)":"Dones (2026)","Autorretratos (2024)":"Autoretrats (2024)","Fotografías (2026)":"Fotografies (2026)",
+      "Capucha negra":"Caputxa negra","Balaclava negro":"Balaclava negre","Capucha blanca":"Caputxa blanca","Capucha roja":"Caputxa vermella",
+      "Camiseta Identidad":"Samarreta Identitat","Sin título":"Sense títol","Ofrenda y lanzamiento":"Ofrena i llançament",
+      "El poeta habla":"El poeta parla","Máquina de propaganda":"Màquina de propaganda","Doble cara":"Doble cara",
+      "Autorretrato (18 años)":"Autoretrat (18 anys)","Autorretrato época identitaria (20 años)":"Autoretrat època identitària (20 anys)",
+      "Les Tres Sargantanes":"Les Tres Sargantanes","Río":"Riu","Sonríe":"Somriu",
+      "Carbón sobre papel":"Carbó sobre paper","Grafito + carbón sobre papel":"Grafit + carbó sobre paper","Grafito sobre papel":"Grafit sobre paper",
+      "Mario Alguacil (Barcelona, 2005) es un artista español autodidacta, activo desde 2024. Su trayectoria comenzó a los 18 años con una máquina de coser Singer, con la que diseñó las primeras piezas de su primera serie: Capucha Negra, Capucha Blanca y Capucha Roja.":"Mario Alguacil (Barcelona, 2005) és un artista espanyol autodidacte, actiu des del 2024. La seva trajectòria va començar als 18 anys amb una màquina de cosir Singer, amb la qual va dissenyar les primeres peces de la seva primera sèrie: Caputxa Negra, Caputxa Blanca i Caputxa Vermella.",
+      "Desde entonces su práctica se ha volcado hacia el dibujo y la pintura, terrenos que hoy le interesan más que la costura. Su obra se orienta hacia un lenguaje de formas minimalistas y monocromáticas.":"Des d'aleshores, la seva pràctica s'ha centrat en el dibuix i la pintura, àmbits que avui li interessen més que la costura. La seva obra s'orienta cap a un llenguatge de formes minimalistes i monocromàtiques.",
+      "Ojalá la IA nos reemplace pronto en los trabajos precarios. Tener el sueldo básico cubierto significa recuperar nuestra vida: tiempo libre para vivir y libertad para monetizar nuestras verdaderas pasiones como un extra.":"Tant de bo la IA ens substitueixi aviat en les feines precàries. Tenir cobert el sou bàsic significa recuperar la nostra vida: temps lliure per viure i llibertat per monetitzar les nostres veritables passions com a extra.",
+      "SON LAS FIESTAS DE MI CIUDAD Y HE DE SALIR POR LAS MAÑANAS DEBIDO A QUE TENGO HIPERSENSIBILIDAD AUDITIVA Y POR ENDE DESARROLLO BURNOUT SOCIAL. PROBLEMAS DEL PRIMER MUNDO NEURODIVERGENTE.":"SÓN LES FESTES DE LA MEVA CIUTAT I HE DE SORTIR ALS MATINS PERQUÈ TINC HIPERSENSIBILITAT AUDITIVA I, PER TANT, DESENVOLUPO BURNOUT SOCIAL. PROBLEMES DEL PRIMER MÓN NEURODIVERGENT.",
+      "MAÑANA NUEVO VIDEO.":"DEMÀ, VÍDEO NOU.",
+      "ÚLTIMAMENTE ME ESTÁ LLAMANDO LA ATENCIÓN EL BRUTALISMO. ME GUSTA CÓMO QUEDA EN CASAS, PERO EN PISOS SIENTO QUE SIMPLEMENTE NO SE EJECUTA BIEN...":"ÚLTIMAMENT M'ESTÀ CRIDANT L'ATENCIÓ EL BRUTALISME. M'AGRADA COM QUEDA A LES CASES, PERÒ ALS PISOS SENTO QUE SIMPLEMENT NO S'EXECUTA BÉ...",
+      "El fin justifica los medios.":"La fi justifica els mitjans.",
+      "No te rindas, sigue creando y publícalo aunque no ganes nada, quiero verlo.":"No et rendeixis, continua creant i publica-ho encara que no hi guanyis res; ho vull veure.",
+      "ME GUSTA POR TU ELEGANCIA... ¡ME GUSTA TU CONDICIÓN!":"M'AGRADES PER LA TEVA ELEGÀNCIA... M'AGRADA LA TEVA CONDICIÓ!",
+      "¡Hola! Estoy escribiendo esto desde mi propio formato de red social :D":"Hola! Estic escrivint això des del meu propi format de xarxa social :D",
+      "Preparando una serie de obras sobre: mujeres":"Preparant una sèrie d'obres sobre: dones"
     }
   };
-  const api=document.createElement("script");
-  api.src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
-  api.async=true;
-  api.onerror=()=>console.warn("No se pudo cargar Google Translate.");
-  document.head.appendChild(api);
+
+  let current="es";
+  const original=new WeakMap();
+  function translateTextNode(node){
+    if(!node || node.nodeType!==Node.TEXT_NODE) return;
+    const raw=node.nodeValue;
+    if(!raw || !raw.trim()) return;
+    if(!original.has(node)) original.set(node,raw);
+    const base=original.get(node);
+    const dict=translations[current];
+    if(current==="es"){node.nodeValue=base;return;}
+    const trimmed=base.trim();
+    if(dict[trimmed]){
+      const translated=base.replace(trimmed,dict[trimmed]);
+      if(node.nodeValue!==translated) node.nodeValue=translated;
+    }
+  }
+  function applyLanguage(lang){
+    current=lang;
+    document.documentElement.lang=lang;
+    const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+    let node;while(node=walker.nextNode())translateTextNode(node);
+    buttons.forEach(b=>{
+      const selected=b.dataset.lang===lang;
+      b.classList.toggle("active",selected);
+      b.setAttribute("aria-pressed",selected?"true":"false");
+    });
+    try{localStorage.setItem("site-language",lang)}catch(e){}
+  }
+  const observer=new MutationObserver(records=>{
+    records.forEach(record=>{
+      if(record.type==="characterData") translateTextNode(record.target);
+      record.addedNodes && record.addedNodes.forEach(n=>{
+        if(n.nodeType===Node.TEXT_NODE) translateTextNode(n);
+        else if(n.nodeType===Node.ELEMENT_NODE){
+          const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);
+          let t;while(t=w.nextNode())translateTextNode(t);
+        }
+      });
+    });
+  });
+  buttons.forEach(b=>b.addEventListener("click",()=>applyLanguage(b.dataset.lang)));
+  observer.observe(document.body,{subtree:true,childList:true,characterData:true});
+  let initial="es";try{initial=localStorage.getItem("site-language")||"es"}catch(e){}
+  applyLanguage(initial);
 })();
 </script>
 </body>
