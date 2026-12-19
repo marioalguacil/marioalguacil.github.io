@@ -622,7 +622,7 @@ function drawPost(post){
 
     ctx.fillStyle="#000";ctx.textBaseline="alphabetic";
     ctx.font="400 42px Inter, sans-serif";
-    const words=post.text.toUpperCase().split(" ");
+    const words=(window.__t?window.__t(post.text):post.text).toUpperCase().split(" ");
     const maxW=W-160;let line="";const lines=[];
     words.forEach(w=>{
       const test=line?line+" "+w:w;
@@ -708,7 +708,8 @@ document.addEventListener("keydown",e=>{
 </script>
 
 <script>
-/* Traductor integrado: no utiliza Google Translate ni recarga la página. */
+/* Traductor integrado (ES / EN / CA): no usa Google Translate, no recarga la página
+   y al pulsar ESPAÑOL devuelve todos los textos a como estaban al entrar. */
 (function(){
   const buttons=[...document.querySelectorAll(".language-option")];
   const translations={
@@ -760,50 +761,119 @@ document.addEventListener("keydown",e=>{
     }
   };
 
-  let current="es";
-  const original=new WeakMap();
-  function translateTextNode(node){
-    if(!node || node.nodeType!==Node.TEXT_NODE) return;
-    const raw=node.nodeValue;
-    if(!raw || !raw.trim()) return;
-    if(!original.has(node)) original.set(node,raw);
-    const base=original.get(node);
-    const dict=translations[current];
-    if(current==="es"){node.nodeValue=base;return;}
-    const trimmed=base.trim();
-    if(dict[trimmed]){
-      const translated=base.replace(trimmed,dict[trimmed]);
-      if(node.nodeValue!==translated) node.nodeValue=translated;
+  /* Frases que faltaban en el diccionario original */
+  const extra={
+    en:{
+      "Identidad":"Identity",
+      "Autorretrato (18 años)":"Self-portrait (age 18)",
+      "Autorretrato época identitaria (20 años)":"Self-portrait, identity period (age 20)",
+      "Pulsa cualquiera de los apartados para acceder a la información correspondiente.":"Tap any of the sections to access the corresponding information.",
+      "Bienvenid@, desliza para abrir el candado y acceder a la página.":"Welcome, slide to open the padlock and enter the page.",
+      "Accediendo a la página":"Accessing the page",
+      "© 2026 Mario Alguacil. Todos los derechos reservados.":"© 2026 Mario Alguacil. All rights reserved.",
+      "Menú principal":"Main menu","Seleccionar idioma":"Select language","Cerrar":"Close",
+      "Desliza para abrir el candado y entrar":"Slide to open the padlock and enter",
+      "PEQUEÑO RECORDATORIO DE QUE (Dentro del sentido común) PUEDES DECIR LO QUE QUIERAS, HACER LO QUE QUIERAS, PENSAR LO QUE QUIERAS, DE LA MANERA QUE QUIERAS Y CUANDO QUIERAS. NADIE PUEDE DECIRTE LO CONTRARIO. NO SEAS UN ESCLAVO DE NADIE Y MENOS LO SEAS DE TI MISMO.":"A SMALL REMINDER THAT (Within common sense) YOU CAN SAY WHAT YOU WANT, DO WHAT YOU WANT, THINK WHAT YOU WANT, IN THE WAY YOU WANT AND WHENEVER YOU WANT. NO ONE CAN TELL YOU OTHERWISE. DON'T BE ANYONE'S SLAVE, AND LEAST OF ALL YOUR OWN."
+    },
+    ca:{
+      "Identidad":"Identitat",
+      "Pulsa cualquiera de los apartados para acceder a la información correspondiente.":"Prem qualsevol dels apartats per accedir a la informació corresponent.",
+      "Bienvenid@, desliza para abrir el candado y acceder a la página.":"Benvingut/da, llisca per obrir el cadenat i accedir a la pàgina.",
+      "Accediendo a la página":"Accedint a la pàgina",
+      "© 2026 Mario Alguacil. Todos los derechos reservados.":"© 2026 Mario Alguacil. Tots els drets reservats.",
+      "Seleccionar idioma":"Selecciona l'idioma","Cerrar":"Tanca",
+      "Desliza para abrir el candado y entrar":"Llisca per obrir el cadenat i entrar",
+      "PEQUEÑO RECORDATORIO DE QUE (Dentro del sentido común) PUEDES DECIR LO QUE QUIERAS, HACER LO QUE QUIERAS, PENSAR LO QUE QUIERAS, DE LA MANERA QUE QUIERAS Y CUANDO QUIERAS. NADIE PUEDE DECIRTE LO CONTRARIO. NO SEAS UN ESCLAVO DE NADIE Y MENOS LO SEAS DE TI MISMO.":"PETIT RECORDATORI QUE (Dins del sentit comú) POTS DIR EL QUE VULGUIS, FER EL QUE VULGUIS, PENSAR EL QUE VULGUIS, DE LA MANERA QUE VULGUIS I QUAN VULGUIS. NINGÚ POT DIR-TE EL CONTRARI. NO SIGUIS ESCLAU DE NINGÚ I MENYS ENCARA DE TU MATEIX."
     }
+  };
+  Object.keys(extra).forEach(l=>Object.assign(translations[l],extra[l]));
+
+  let current="es";
+  const has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+
+  /* Traduce un texto. Entiende también textos compuestos: "← Volver", "Siguiente →",
+     "Obra 01 / Identidad 2026", "Capucha negra / 2024", "Carbón sobre papel · 29 × 42 cm" */
+  function core(s,d,lang){
+    if(has(d,s))return d[s];
+    let m;
+    if((m=s.match(/^(←\s*)(.+)$/)))return m[1]+core(m[2],d,lang);
+    if((m=s.match(/^(.+?)(\s*→)$/)))return core(m[1],d,lang)+m[2];
+    if(s.indexOf(" / ")>-1||s.indexOf(" · ")>-1){
+      return s.split(/( \/ | · )/).map(p=>(p===" / "||p===" · ")?p:core(p,d,lang)).join("");
+    }
+    if((m=s.match(/^Obra (\d+)$/)))return (lang==="en"?"Work ":"Obra ")+m[1];
+    if((m=s.match(/^(.+?)\s+(\d{4})$/))&&has(d,m[1]))return d[m[1]]+" "+m[2];
+    return s;
   }
+  function tr(raw,lang){
+    if(lang==="es"||!raw)return raw;
+    const d=translations[lang]; if(!d)return raw;
+    const lead=raw.match(/^\s*/)[0],trail=raw.match(/\s*$/)[0],c=raw.trim();
+    if(!c)return raw;
+    const out=core(c,d,lang);
+    return out===c?raw:lead+out+trail;
+  }
+  /* Para el resto del código de la página (p. ej. la imagen que se genera al compartir) */
+  window.__t=function(s){return tr(s,current)};
+
+  /* Memoria del texto original de cada nodo/atributo: así se puede volver al español exacto.
+     Solo se escribe en la página cuando el texto realmente cambia (evita bucles). */
+  const ts=new WeakMap(),as=new WeakMap();
+  const ATTRS=["alt","aria-label"];
+  const SKIP={SCRIPT:1,STYLE:1,NOSCRIPT:1,TEXTAREA:1};
+  const okText=n=>n.parentNode&&!SKIP[n.parentNode.nodeName];
+
+  function syncNode(node){
+    const val=node.nodeValue;
+    let st=ts.get(node);
+    if(!st){st={orig:val,shown:val};ts.set(node,st);}
+    else if(val!==st.shown){st.orig=val;st.shown=val;}   /* la página cambió el texto por su cuenta */
+    const out=tr(st.orig,current);
+    if(out!==val)node.nodeValue=out;
+    st.shown=out;
+  }
+  function syncAttr(el,name){
+    const val=el.getAttribute(name); if(val===null)return;
+    let m=as.get(el); if(!m){m={};as.set(el,m);}
+    let st=m[name];
+    if(!st){st=m[name]={orig:val,shown:val};}
+    else if(val!==st.shown){st.orig=val;st.shown=val;}
+    const out=tr(st.orig,current);
+    if(out!==val)el.setAttribute(name,out);
+    st.shown=out;
+  }
+  function syncTree(root){
+    if(root.nodeType===3){if(okText(root))syncNode(root);return;}
+    if(root.nodeType!==1)return;
+    const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+    const list=[];let n;
+    while((n=w.nextNode()))if(okText(n))list.push(n);
+    list.forEach(syncNode);
+    [root,...root.querySelectorAll("[alt],[aria-label]")].forEach(el=>ATTRS.forEach(a=>syncAttr(el,a)));
+  }
+
   function applyLanguage(lang){
     current=lang;
     document.documentElement.lang=lang;
-    const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
-    let node;while(node=walker.nextNode())translateTextNode(node);
+    syncTree(document.body);
     buttons.forEach(b=>{
       const selected=b.dataset.lang===lang;
       b.classList.toggle("active",selected);
       b.setAttribute("aria-pressed",selected?"true":"false");
     });
-    try{localStorage.setItem("site-language",lang)}catch(e){}
   }
+
   const observer=new MutationObserver(records=>{
-    records.forEach(record=>{
-      if(record.type==="characterData") translateTextNode(record.target);
-      record.addedNodes && record.addedNodes.forEach(n=>{
-        if(n.nodeType===Node.TEXT_NODE) translateTextNode(n);
-        else if(n.nodeType===Node.ELEMENT_NODE){
-          const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);
-          let t;while(t=w.nextNode())translateTextNode(t);
-        }
-      });
+    records.forEach(r=>{
+      if(r.type==="characterData"){if(okText(r.target))syncNode(r.target);}
+      else if(r.type==="attributes"){syncAttr(r.target,r.attributeName);}
+      else r.addedNodes.forEach(syncTree);
     });
   });
+  observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:ATTRS});
+
   buttons.forEach(b=>b.addEventListener("click",()=>applyLanguage(b.dataset.lang)));
-  observer.observe(document.body,{subtree:true,childList:true,characterData:true});
-  let initial="es";try{initial=localStorage.getItem("site-language")||"es"}catch(e){}
-  applyLanguage(initial);
+  applyLanguage("es");
 })();
 </script>
 </body>
